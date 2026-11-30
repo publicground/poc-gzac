@@ -117,6 +117,13 @@ settings:
 worker:
   livenessProbe:
     enabled: true
+  resources:
+    requests:
+      memory: "1Gi"
+      cpu: "500m"
+    limits:
+      memory: "2Gi"
+      cpu: "1"
 
 flower:
   enabled: false
