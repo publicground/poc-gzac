@@ -827,17 +827,17 @@ clients:
     clientId: nl-portal
     name: ""
     description: ""
-    rootUrl: http://localhost:3000
-    adminUrl: http://localhost:3000
+    rootUrl: https://nl-portal.dmn-poc.publicground.nl
+    adminUrl: https://nl-portal.dmn-poc.publicground.nl
     baseUrl: ""
     surrogateAuthRequired: false
     enabled: true
     alwaysDisplayInConsole: false
     clientAuthenticatorType: client-secret
     redirectUris:
-      - http://localhost:3000/*
+      - https://nl-portal.dmn-poc.publicground.nl/*
     webOrigins:
-      - http://localhost:3000
+      - https://nl-portal.dmn-poc.publicground.nl
     notBefore: 0
     bearerOnly: false
     consentRequired: false
