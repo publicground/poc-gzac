@@ -85,7 +85,7 @@ settings:
     # -- Note: For Keycloak versions <17, you must append /auth to this URL.
     url: https://keycloak.dmn-poc.publicground.nl
     # -- Required: OIDC Realm that contains users for NL Portal
-    realm: publicground
+    realm: nlportal
     # -- Required: OIDC Client ID for the frontend
     clientID: nl-portal
     # -- URL to redirect to after a successful login.
