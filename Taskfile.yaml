@@ -3,7 +3,7 @@ version: '3'
 vars:
   KIND_VERSION: 1.32.0
   KIND_CLUSTER_NAME: gitops-argocd
-  ARGO_CHART_VERSION: 9.4.17
+  ARGO_CHART_VERSION: 10.20.4
   ARGO_NS: argocd
 
 tasks:

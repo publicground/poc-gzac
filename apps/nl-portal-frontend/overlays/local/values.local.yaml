@@ -1,0 +1,113 @@
+replicaCount: 1
+image:
+  repository: ghcr.io/nl-portal/nl-portal-frontend
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: ""
+
+serviceAccount:
+  # -- Specifies whether a service account should be created
+  create: false
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 101
+  runAsGroup: 101
+  fsGroup: 101
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  capabilities:
+    drop:
+      - ALL
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  runAsNonRoot: true
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8081
+
+ingress:
+  enabled: false
+
+livenessProbe:
+  httpGet:
+    path: /
+    port: 8081
+  initialDelaySeconds: 40
+  periodSeconds: 10
+  timeoutSeconds: 1
+  failureThreshold: 6
+  successThreshold: 1
+
+readinessProbe:
+  httpGet:
+    path: /
+    port: 8081
+  initialDelaySeconds: 20
+  periodSeconds: 10
+  timeoutSeconds: 1
+  failureThreshold: 6
+  successThreshold: 1
+
+resources:
+  limits:
+    cpu: 100m
+    memory: 128Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+# -- Optionally specify extra list of additional volumes
+extraVolumes:
+  - name: tmp
+    emptyDir: {}
+  - name: nginx-confd
+    emptyDir: {}
+
+# -- Optionally specify extra list of additional volumeMounts
+extraVolumeMounts:
+  - name: tmp
+    mountPath: /tmp
+  - name: nginx-confd
+    mountPath: /etc/nginx/conf.d
+
+# -- Application Settings
+settings:
+  # ---------------------------------------------------------------------------
+  # OIDC Authentication (required)
+  # ---------------------------------------------------------------------------
+  oidc:
+    # -- Required: URL to OIDC provider, e.g. Keycloak.
+    # -- Note: For Keycloak versions <17, you must append /auth to this URL.
+    url: http://keycloak.wigo4it.nl
+    # -- Required: OIDC Realm that contains users for NL Portal
+    realm: publicground
+    # -- Required: OIDC Client ID for the frontend
+    clientID: nl-portal
+    # -- URL to redirect to after a successful login.
+    # -- If not specified, defaults to ${frontend_url}/keycloak/callback
+    redirectUrl: http://nl-portal.wigo4it.nl/keycloak/callback
+    # -- URL to redirect to after a successful logout.
+    # -- If not specified, defaults to ${frontend_url}
+    postLogoutRedirectUrl: http://nl-portal.wigo4it.nl
+    # -- Enable automatic logout after idle timeout
+    autoIdleSessionLogout: true
+    # -- Idle timeout in minutes before automatic logout
+    idleTimeoutMinutes: 15
+
+  # ---------------------------------------------------------------------------
+  # API Endpoints
+  # ---------------------------------------------------------------------------
+  # Feature toggles, theme and BRP URLs moved to the nl-portal-backend chart (settings.frontend) in NL Portal 4.0.0.
+  # -- Backend URL. Empty string: relative `/graphql` and `/api`. These only reach the backend when the
+  # nl-portal-backend ingress serves the same host, or when backendProxy is enabled.
+  backendUrl: ""
+  backendProxy:
+    # -- Proxy `/graphql` and `/api` from the frontend container to the backend.
+    enabled: false
+    # -- Required when enabled: scheme, host and port of the backend service, no path (e.g. http://nl-portal-backend:80).
+    url: ""

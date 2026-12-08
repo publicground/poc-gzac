@@ -13,4 +13,5 @@ patches:
 configMapGenerator:
   - name: keycloak-realm-config
     files:
-      - config/realm.yaml
+      - config/publicground-realm.yaml
+      - config/nl-portal-realm.yaml

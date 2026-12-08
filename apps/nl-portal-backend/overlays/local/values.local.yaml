@@ -1,0 +1,554 @@
+replicaCount: 1
+image:
+  repository: ghcr.io/nl-portal/nl-portal-backend
+  pullPolicy: IfNotPresent
+  # -- Overrides the image tag whose default is the chart appVersion.
+  tag: ""
+
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: false
+
+podSecurityContext: {}
+  # fsGroup: 2000
+
+securityContext: {}
+  # capabilities:
+  #   drop:
+  #   - ALL
+  # readOnlyRootFilesystem: true
+  # runAsNonRoot: true
+  # runAsUser: 1000
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: false
+
+startupProbe:
+  httpGet:
+    path: /actuator/health
+    port: http
+  failureThreshold: 90
+  periodSeconds: 10
+livenessProbe:
+  httpGet:
+    path: /actuator/health/liveness
+    port: http
+  initialDelaySeconds: 10
+  periodSeconds: 10
+  timeoutSeconds: 1
+  failureThreshold: 6
+  successThreshold: 1
+
+readinessProbe:
+  httpGet:
+    path: /actuator/health/readiness
+    port: http
+  initialDelaySeconds: 10
+  periodSeconds: 10
+  timeoutSeconds: 1
+  failureThreshold: 6
+  successThreshold: 1
+
+resources: {}
+  # We usually recommend not to specify default resources and to leave this as a conscious
+  # choice for the user. This also increases chances charts run on environments with little
+  # resources, such as Minikube. If you do want to specify resources, uncomment the following
+  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
+  # limits:
+  #   cpu: 100m
+  #   memory: 128Mi
+  # requests:
+  #   cpu: 100m
+  #   memory: 128Mi
+
+autoscaling:
+  enabled: false
+
+# -- Name of an existing Secret holding secret configuration variables.
+# See `nl-portal-backend/templates/secret.yaml` as to what keys to set.
+existingSecret: nl-portal-backend-secrets
+
+# -- Array with extra environment variables to add
+# e.g:
+# extraEnvVars:
+#   - name: FOO
+#     value: "bar"
+
+# -- Optionally specify extra list of additional volumes
+extraEnvVars:
+  - name: DATABASE_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: nl-portal-pg-cluster-app
+        key: password
+  # - name: DATABASE_URL
+  #   valueFrom:
+  #     secretKeyRef:
+  #       name: nl-portal-pg-cluster-app
+  #       key: uri
+
+extraVolumes: []
+# e.g:
+# extraVolumes:
+#   - name: verify-certs
+#     configMap:
+#       name: verify-certs
+
+# -- Optionally specify extra list of additional volumeMounts
+# e.g:
+# extraVolumeMounts:
+#  - name: verify-certs
+#    mountPath: /etc/ssl/certs/extra-certs/
+extraVolumeMounts: []
+
+# -- Application Settings
+settings:
+  keycloak:
+    # -- Required: URL of Keycloak, without any route parameters (e.g. without /auth)
+    url: http://keycloak.wigo4it.nl
+    # -- Required: Keycloak application version.
+    # -- N.B. this is not necessarily the same as the Keycloak Helm chart version.
+    version: 26.6.2
+
+    # -- Required: Client ID for NL Portal backend
+    clientID: nl-portal-m2m
+
+    # -- Required: Keycloak Realm that holds the NL Portal users
+    realm: nlportal
+
+    # -- Token exchange variant used by the backend: `v1` or `v2`.
+    # `v1` is the Keycloak legacy token exchange and is the default.
+    # `v2` is the Keycloak Standard Token Exchange, and requires Keycloak 26.2 or newer and NL Portal 3.1.0 or newer.
+    tokenExchangeVersion: v2
+
+    # -- Audience used for Keycloak token exchange, naming the target client.
+    # Required when `tokenExchangeVersion` is `v1`, and templating fails without it.
+    # Optional for `v2`, where the m2m client supplies the claims itself; the value is only passed on when set, and it must then be an audience the m2m client can already produce.
+    # A leftover v1 value is rejected by Keycloak with `Requested audience not available`, so clear it when switching to `v2`.
+    audience:
+
+    # -- Optional: comma separated list of audiences the backend accepts on incoming tokens.
+    # Leaving this empty means the backend accepts any token signed by the realm, whichever client it was issued for.
+    # Only set it when both the frontend client and the m2m client carry an audience mapper naming the m2m client, otherwise every request fails with a 401.
+    acceptedAudiences:
+
+    # -- Client secret of the backend M2M client (used for token exchange).
+    # -- If using existingSecret, set via key: KEYCLOAK_CLIENT_SECRET
+    clientSecret:
+
+    # -- Optional: Override Keycloak's HTTP relative path. Leave empty for default.
+    # -- If `settings.keycloak.version` is <17.0.0, this value is ignored since the HTTP relative path is always "/auth".
+    # -- Else, you should configure this value if your Keycloak instance has a non-default `KC_HTTP_RELATIVE_PATH`.
+    httpRelativePath:
+
+  database:
+    # -- Required: JDBC-style URL to a Postgres database, e.g. jdbc:postgresql://localhost:5432/nl-portal
+    url: "jdbc:postgresql://nl-portal-pg-cluster-rw.publicground:5432/nl-portal"
+    username: "nl-portal"
+    # -- If using existingSecret, set via key: DATABASE_PASSWORD
+    password: ""
+
+  app:
+    # -- TODO: what log levels are there?
+    logLevel: "INFO"
+    # --CORS configuration
+    security:
+      cors:
+        # -- Optional: leave empty for NL Portal's default (path /**, headers, origins and methods *).
+        # Setting it replaces that default, so set allowedHeaders, allowedOrigins and allowedMethods too.
+        path: ""
+        config:
+          allowedHeaders: ""
+          allowedOrigins: ""
+          allowedMethods: ""
+      endpoints:
+        # -- Optional: comma separated list of paths that need no authentication.
+        # Leave empty to keep NL Portal's default `/api/public/**`, which the frontend needs for `/api/public/frontend`.
+        # Setting it replaces the default, so include `/api/public/**` yourself.
+        unsecured: ""
+      actuator:
+        # -- JWKS URI of the realm the Configuration Panel's notify client gets its token from (e.g. the GZAC realm).
+        # Unset: actuator endpoints except health are denied.
+        jwksURI: ""
+        # -- Optional: issuer of that realm, exactly as in the token's `iss` claim. Set: only tokens from this issuer are accepted.
+        # Use it when several issuers share signing keys (e.g. Entra ID tenants).
+        issuerURI: ""
+        # -- SpEL claim expression for roles. Empty: application default ['realm_access']['roles'].
+        authoritiesClaimExpression: ""
+        # -- Comma-separated authorities allowed to call actuator refresh/restart. Empty: application default ROLE_ACTUATOR.
+        authorities: ""
+      headers:
+        # -- Optional: Content-Security-Policy for backend responses. Empty: no header.
+        contentSecurityPolicy: ""
+        # -- Optional: HSTS max-age in days. Empty: application default 365.
+        hstsMaxAgeInDays: ""
+    features:
+      configurationPanel:
+        enabled: false
+        uri: ""
+        # -- If using existingSecret, set via key: CONFIGURATION_PANEL_TOKEN
+        token:
+        applicationName: ""
+        encryption:
+          # -- Decrypt `{cipher}` values from the Configuration Panel. Only active when the Configuration Panel is enabled.
+          enabled: true
+          # -- Required when the Configuration Panel and encryption are enabled: the panel's encryption key (`openssl rand -base64 32`).
+          # If using existingSecret, set via key: CONFIGURATION_PANEL_ENCRYPTION_KEY
+          key: ""
+    support:
+      pingEndpoint:
+        # -- Enables `GET /api/public/ping`, a plain-text endpoint for monitoring tools.
+        enabled: false
+
+  services:
+    authentication:
+      machtingsdienst:
+        resourceUrl: ""
+        allMachtigingUuid: ""
+
+    besluitenapi:
+      enabled: false
+      properties:
+        url: ""
+        clientId: ""
+        # -- If using existingSecret, set via key: NLPORTAL_CONFIG_BESLUITENAPI_PROPERTIES_SECRET
+        secret: ""
+
+    catalogiapi:
+      enabled: false
+      properties:
+        url: ""
+        clientId: ""
+        # -- If using existingSecret, set via key: NLPORTAL_CONFIG_CATALOGIAPI_PROPERTIES_SECRET
+        secret: ""
+
+    documentenapis:
+      enabled: false
+      properties:
+        defaultDocumentApi: ""
+        # -- Comma-separated list of allowed MIME types for document upload
+        allowedMimeTypes: ""
+        # -- Optional: comma separated vertrouwelijkheidsaanduidingen of documents to show.
+        # Leave empty for NL Portal's default: OPENBAAR, BEPERKT_OPENBAAR, INTERN, ZAAKVERTROUWELIJK.
+        vertrouwelijkheidsaanduidingWhitelist: ""
+        # -- Optional: comma separated document statuses to show. Leave empty for NL Portal's default: DEFINITIEF, GEARCHIVEERD.
+        statusWhitelist: ""
+        configurations:
+          # -- Optional: only rendered when url is set
+          openzaak:
+            url: ""
+            clientId: ""
+            # -- If using existingSecret, set via key: NLPORTAL_CONFIG_DOCUMENTENAPIS_PROPERTIES_CONFIGURATIONS_OPENZAAK_SECRET
+            secret: ""
+            # -- Required when url is set.
+            rsin: ""
+            # -- Required when url is set.
+            documentTypeUrl: ""
+            # -- Optional: client certificate and trusted certificate. Values are resource locations (e.g. `file:/certs/client.pem`), mount the files with extraVolumes/extraVolumeMounts. Set key.certChain and key.key together.
+            # haalcentraal2, verificatie, payment.direct, dmn and openproduct only apply ssl when documentenapis or haalcentraalHr is enabled.
+            ssl:
+              key:
+                # -- If using existingSecret, set via key: NLPORTAL_CONFIG_DOCUMENTENAPIS_PROPERTIES_CONFIGURATIONS_OPENZAAK_SSL_KEY_KEY
+                key: ""
+                certChain: ""
+                # -- If using existingSecret, set via key: NLPORTAL_CONFIG_DOCUMENTENAPIS_PROPERTIES_CONFIGURATIONS_OPENZAAK_SSL_KEY_KEYPASSWORD
+                keyPassword: ""
+              # -- If using existingSecret, set via key: NLPORTAL_CONFIG_DOCUMENTENAPIS_PROPERTIES_CONFIGURATIONS_OPENZAAK_SSL_TRUSTEDCERTIFICATE
+              trustedCertificate: ""
+          # -- Optional: only rendered when url is set
+          dummydoc:
+            url: ""
+            clientId: ""
+            # -- If using existingSecret, set via key: NLPORTAL_CONFIG_DOCUMENTENAPIS_PROPERTIES_CONFIGURATIONS_DUMMYDOC_SECRET
+            secret: ""
+            # -- Required when url is set.
+            rsin: ""
+            # -- Required when url is set.
+            documentTypeUrl: ""
+            # -- Optional: client certificate and trusted certificate, as resource locations (see documentenapis openzaak ssl).
+            ssl:
+              key:
+                # -- If using existingSecret, set via key: NLPORTAL_CONFIG_DOCUMENTENAPIS_PROPERTIES_CONFIGURATIONS_DUMMYDOC_SSL_KEY_KEY
+                key: ""
+                certChain: ""
+                # -- If using existingSecret, set via key: NLPORTAL_CONFIG_DOCUMENTENAPIS_PROPERTIES_CONFIGURATIONS_DUMMYDOC_SSL_KEY_KEYPASSWORD
+                keyPassword: ""
+              # -- If using existingSecret, set via key: NLPORTAL_CONFIG_DOCUMENTENAPIS_PROPERTIES_CONFIGURATIONS_DUMMYDOC_SSL_TRUSTEDCERTIFICATE
+              trustedCertificate: ""
+
+    virusscan:
+      clamav:
+        enabled: false
+        properties:
+          hostname: ""
+          port: 3310
+
+    zakenapi:
+      enabled: false
+      properties:
+        url: ""
+        clientId: ""
+        # -- If using existingSecret, set via key: NLPORTAL_CONFIG_ZAKENAPI_PROPERTIES_SECRET
+        secret: ""
+        # -- Comma-separated list of zaaktype UUIDs to exclude
+        zaakTypesIdsExcluded: ""
+        useNnpKvkQueryIdentificators: false
+
+    objectenapi:
+      enabled: false
+      properties:
+        url: ""
+        # -- If using existingSecret, set via key: NLPORTAL_CONFIG_OBJECTENAPI_PROPERTIES_TOKEN
+        token: ""
+
+    openklant2:
+      enabled: false
+      properties:
+        klantinteractiesApiUrl: ""
+        # -- If using existingSecret, set via key: NLPORTAL_CONFIG_OPENKLANT2_PROPERTIES_TOKEN
+        token: ""
+        contactgegevensApiUrl: ""
+        # -- Optional: only show digitale adressen with this referentie
+        digitalAdressenReferentie: ""
+        klantContactCodeRegister:
+          # -- Optional: only show klantcontacten linked to objects in this register for zaken (e.g. "openzaak")
+          zaak: ""
+          # -- Optional: only show klantcontacten linked to objects in this register for producten (e.g. "openproduct")
+          product: ""
+
+    openproduct:
+      enabled: false
+      properties:
+        productApiUrl: ""
+        productTypeApiUrl: ""
+        # -- If using existingSecret, set via key: NLPORTAL_CONFIG_OPENPRODUCT_PROPERTIES_TOKEN
+        token: ""
+        dmn:
+          clientId: ""
+          # -- If using existingSecret, set via key: NLPORTAL_CONFIG_OPENPRODUCT_PROPERTIES_DMN_SECRET
+          secret: ""
+          username: ""
+          # -- If using existingSecret, set via key: NLPORTAL_CONFIG_OPENPRODUCT_PROPERTIES_DMN_PASSWORD
+          password: ""
+          # -- Optional: client certificate and trusted certificate, as resource locations (see documentenapis openzaak ssl).
+          ssl:
+            key:
+              # -- If using existingSecret, set via key: NLPORTAL_CONFIG_OPENPRODUCT_PROPERTIES_DMN_SSL_KEY_KEY
+              key: ""
+              certChain: ""
+              # -- If using existingSecret, set via key: NLPORTAL_CONFIG_OPENPRODUCT_PROPERTIES_DMN_SSL_KEY_KEYPASSWORD
+              keyPassword: ""
+            # -- If using existingSecret, set via key: NLPORTAL_CONFIG_OPENPRODUCT_PROPERTIES_DMN_SSL_TRUSTEDCERTIFICATE
+            trustedCertificate: ""
+
+    haalcentraal2:
+      enabled: false
+      properties:
+        brpApiUrl: ""
+        bewoningApiUrl: ""
+        # -- If using existingSecret, set via key: NLPORTAL_CONFIG_HAALCENTRAAL2_PROPERTIES_APIKEY
+        apiKey: ""
+        # -- Optional: comma separated BRP fields to request. Leave empty for NL Portal's default field set.
+        brpFields: ""
+        # -- Optional: comma separated list of cities for which bewoning is shown
+        allowedCitiesForBewoning: ""
+        # -- Optional: client certificate and trusted certificate, as resource locations (see documentenapis openzaak ssl).
+        ssl:
+          key:
+            # -- If using existingSecret, set via key: NLPORTAL_CONFIG_HAALCENTRAAL2_PROPERTIES_SSL_KEY_KEY
+            key: ""
+            certChain: ""
+            # -- If using existingSecret, set via key: NLPORTAL_CONFIG_HAALCENTRAAL2_PROPERTIES_SSL_KEY_KEYPASSWORD
+            keyPassword: ""
+          # -- If using existingSecret, set via key: NLPORTAL_CONFIG_HAALCENTRAAL2_PROPERTIES_SSL_TRUSTEDCERTIFICATE
+          trustedCertificate: ""
+
+    haalcentraalHr:
+      enabled: false
+      properties:
+        url: ""
+        # -- If using existingSecret, set via key: NLPORTAL_CONFIG_HAALCENTRAAL_HR_PROPERTIES_APIKEY
+        apiKey: ""
+        # -- Optional: client certificate for HR. Values are resource locations (e.g. `file:/certs/client.pem`),
+        # mount the files with extraVolumes/extraVolumeMounts. Set key.certChain and key.key together.
+        ssl:
+          key:
+            # -- If using existingSecret, set via key: NLPORTAL_CONFIG_HAALCENTRAAL_HR_PROPERTIES_SSL_KEY_KEY
+            key: ""
+            certChain: ""
+            # -- If using existingSecret, set via key: NLPORTAL_CONFIG_HAALCENTRAAL_HR_PROPERTIES_SSL_KEY_KEYPASSWORD
+            keyPassword: ""
+          # -- If using existingSecret, set via key: NLPORTAL_CONFIG_HAALCENTRAAL_HR_PROPERTIES_SSL_TRUSTEDCERTIFICATE
+          trustedCertificate: ""
+
+    taak:
+      enabled: false
+      properties:
+        # -- URL of the objecttype that holds the taken in the Objecten API
+        objectTypeUrl: ""
+
+    form:
+      properties:
+        # -- Optional: objecttype URL that fetched form definitions must have. Form is active when objectenapi is enabled.
+        # Empty: validation is skipped.
+        formDefinitionObjectTypeUrl: ""
+
+    berichten:
+      enabled: false
+      properties:
+        berichtObjectTypeUrl: ""
+
+    verificatie:
+      enabled: false
+      properties:
+        # -- Required when enabled: URL of the verification service
+        url: ""
+        clientId: ""
+        # -- If using existingSecret, set via key: NLPORTAL_CONFIG_VERIFICATIE_PROPERTIES_SECRET
+        secret: ""
+        # -- If using existingSecret, set via key: NLPORTAL_CONFIG_VERIFICATIE_PROPERTIES_APIKEY
+        apiKey: ""
+        templateIdPhoneNumber: ""
+        templateIdEmail: ""
+        # -- Optional: comma separated list of TELEFOONNUMMER, EMAIL, OVERIG
+        typesNeedVerification: ""
+        # -- Optional: client certificate and trusted certificate, as resource locations (see documentenapis openzaak ssl).
+        ssl:
+          key:
+            # -- If using existingSecret, set via key: NLPORTAL_CONFIG_VERIFICATIE_PROPERTIES_SSL_KEY_KEY
+            key: ""
+            certChain: ""
+            # -- If using existingSecret, set via key: NLPORTAL_CONFIG_VERIFICATIE_PROPERTIES_SSL_KEY_KEYPASSWORD
+            keyPassword: ""
+          # -- If using existingSecret, set via key: NLPORTAL_CONFIG_VERIFICATIE_PROPERTIES_SSL_TRUSTEDCERTIFICATE
+          trustedCertificate: ""
+
+    product:
+      enabled: false
+      properties:
+        productTypeUrl: ""
+        productInstantieTypeUrl: ""
+        productDetailsTypeUrl: ""
+        productVerbruiksObjectTypeUrl: ""
+
+    dmn:
+      enabled: false
+      properties:
+        url: ""
+        clientId: ""
+        # -- If using existingSecret, set via key: NLPORTAL_CONFIG_DMN_PROPERTIES_SECRET
+        secret: ""
+        username: ""
+        # -- If using existingSecret, set via key: NLPORTAL_CONFIG_DMN_PROPERTIES_PASSWORD
+        password: ""
+        # -- Optional: client certificate and trusted certificate, as resource locations (see documentenapis openzaak ssl).
+        ssl:
+          key:
+            # -- If using existingSecret, set via key: NLPORTAL_CONFIG_DMN_PROPERTIES_SSL_KEY_KEY
+            key: ""
+            certChain: ""
+            # -- If using existingSecret, set via key: NLPORTAL_CONFIG_DMN_PROPERTIES_SSL_KEY_KEYPASSWORD
+            keyPassword: ""
+          # -- If using existingSecret, set via key: NLPORTAL_CONFIG_DMN_PROPERTIES_SSL_TRUSTEDCERTIFICATE
+          trustedCertificate: ""
+
+    prefill:
+      enabled: false
+      properties:
+        typeUrl: ""
+        prefillShaVersion: ""
+
+    payment:
+      direct:
+        enabled: false
+        properties:
+          url: ""
+          # -- If using existingSecret, set via key: NLPORTAL_CONFIG_PAYMENT_DIRECT_PROPERTIES_SHAOUTPARAMETERS
+          shaOutParameters: ""
+          webhookHeaders: ""
+          # -- Optional
+          webhookUrl: ""
+          # -- Optional
+          customTemplateUrl: ""
+          showResultPage: false
+          # -- Optional: client certificate and trusted certificate, as resource locations (see documentenapis openzaak ssl).
+          ssl:
+            key:
+              # -- If using existingSecret, set via key: NLPORTAL_CONFIG_PAYMENT_DIRECT_PROPERTIES_SSL_KEY_KEY
+              key: ""
+              certChain: ""
+              # -- If using existingSecret, set via key: NLPORTAL_CONFIG_PAYMENT_DIRECT_PROPERTIES_SSL_KEY_KEYPASSWORD
+              keyPassword: ""
+            # -- If using existingSecret, set via key: NLPORTAL_CONFIG_PAYMENT_DIRECT_PROPERTIES_SSL_TRUSTEDCERTIFICATE
+            trustedCertificate: ""
+          # -- Optional: also accept payments started on NL Portal 3.x and finished after the upgrade (3.x amount rounding).
+          # Turn it off again once those are finished; removed in NL Portal 5.0. NL Portal default: false
+          acceptLegacyAmountRounding:
+          configurations:
+            belastingzaken:
+              pspId: ""
+              # -- Optional: NL Portal default nl_NL
+              language: ""
+              # -- Optional: NL Portal default EUR
+              currency: ""
+              returnUrl: ""
+              # -- Optional: allow creditcard payments. NL Portal default: false
+              creditcardEnabled:
+              # -- Optional: number of payments allowed per payment request. NL Portal default: 1
+              allowedNumberOfPayments:
+              # -- If using existingSecret, set via key: NLPORTAL_CONFIG_PAYMENT_DIRECT_PROPERTIES_CONFIGURATIONS_BELASTINGZAKEN_APIKEY
+              apiKey: ""
+              # -- If using existingSecret, set via key: NLPORTAL_CONFIG_PAYMENT_DIRECT_PROPERTIES_CONFIGURATIONS_BELASTINGZAKEN_APISECRET
+              apiSecret: ""
+              # -- If using existingSecret, set via key: NLPORTAL_CONFIG_PAYMENT_DIRECT_PROPERTIES_CONFIGURATIONS_BELASTINGZAKEN_WEBHOOKAPIKEY
+              webhookApiKey: ""
+              # -- If using existingSecret, set via key: NLPORTAL_CONFIG_PAYMENT_DIRECT_PROPERTIES_CONFIGURATIONS_BELASTINGZAKEN_WEBHOOKAPISECRET
+              webhookApiSecret: ""
+
+  # -- Frontend features, served to the frontend by `GET /api/public/frontend`. NL Portal 4.0.0 moved these from the frontend chart to the backend.
+  # Unset (null) values are not rendered and count as off in NL Portal.
+  frontend:
+    toggles:
+      messageCountEnabled:
+      casesPartialSearchEnabled:
+      openProductEnabled:
+      casesResultExplanationEnabled:
+      myInhabitantCountEnabled:
+      casesContactMomentsEnabled:
+      overviewIntroEnabled:
+      overviewMaintenanceAlertEnabled:
+      # -- JSON string with custom toggles for implementation-specific components
+      custom:
+    properties:
+      myAddressResearchUrl:
+      myAddressResearchMoreInfoUrl:
+      myAddressChangeUrl:
+      myNameChangeUrl:
+      myGenderChangeUrl:
+      myBrpChangeUrl:
+      myBrpConfidentiallyChangeUrl:
+      # -- CSS theme class name set on the html element (e.g. "gemeente-x")
+      themeClass:
+      # -- Polling interval for the message count in milliseconds
+      messageCountPollingInterval:
+      overviewMaintenanceAlertTitleNl:
+      overviewMaintenanceAlertTitleEn:
+      overviewMaintenanceAlertTextNl:
+      overviewMaintenanceAlertTextEn:
+      overviewCurrentCasesPreviewLength:
+      overviewCurrentTasksPreviewLength:
+      # -- JSON string with custom properties for implementation-specific components
+      custom:
+    theme:
+      # -- Logo URL or data URI
+      logo: ""
+      # -- CSS with design tokens
+      style: ""
+    # -- Optional: comma separated list of modules whose enabled state is exposed to the frontend.
+    # Leave empty for NL Portal's default: zakenapi, product, haalcentraalhr, haalcentraal2, taak, openproduct.
+    modulesWhitelist: ""
