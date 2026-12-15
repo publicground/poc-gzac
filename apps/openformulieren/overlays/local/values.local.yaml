@@ -3,7 +3,7 @@ image:
 
 nginx:
   image:
-    repository: docker.io/nginxinc/nginx-unprivileged
+    repository: docker.io/nginx/nginx-unprivileged
 
 global:
   configuration:

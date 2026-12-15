@@ -3,7 +3,7 @@
 
 # nginx:
 #   image:
-#     repository: acr655.azurecr.io/docker.io/nginxinc/nginx-unprivileged
+#     repository: acr655.azurecr.io/docker.io/nginx/nginx-unprivileged
 
 # global:
 #   configuration:
