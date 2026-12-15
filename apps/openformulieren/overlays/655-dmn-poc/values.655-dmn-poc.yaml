@@ -1,4 +1,5 @@
-# image:
+image:
+  tag: 4.0.10
 #   repository: acr655.azurecr.io/docker.io/openformulieren/open-forms
 
 # nginx:
