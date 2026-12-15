@@ -12,7 +12,7 @@ patches:
 
 helmCharts:
   - name: openzaak
-    version: 1.16.0
+    version: 1.16.1
     repo: https://maykinmedia.github.io/charts/
     releaseName: openzaak
     namespace: publicground
