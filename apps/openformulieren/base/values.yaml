@@ -80,7 +80,7 @@ resources:
     cpu: "1"
 
 persistence:
-  storageClassName: "azurefile-dmn-poc"
+  storageClassName: "azurefile-dmn-poc-nfs"
 
 existingSecret: openformulieren
 existingConfigurationSecrets: openformulieren-config-secrets
