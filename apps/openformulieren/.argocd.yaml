@@ -2,4 +2,4 @@ clusters:
   local:
     enabled: false
   655-dmn-poc:
-    enabled: false
+    enabled: true
