@@ -10,7 +10,7 @@ patches:
 
 helmCharts:
   - name: nl-portal-frontend
-    version: 4.0.0
+    version: 4.0.1
     repo: https://nl-portal.github.io/helm-charts/
     releaseName: nl-portal-frontend
     namespace: publicground
